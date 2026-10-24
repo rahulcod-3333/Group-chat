@@ -1,10 +1,7 @@
 package com.example.group_chat.user.entity;
 
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
@@ -17,9 +14,10 @@ import java.time.LocalDateTime;
 @Table(
         name = "refresh_tokens",
         indexes = {
-                @Index(name = "idx_refresh_token", columnList = "token")
+                @Index(name = "idx_refresh_token", columnList = "token_hash")
         }
 )
+@Builder
 public class RefreshToken {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -30,10 +28,8 @@ public class RefreshToken {
     private User user;
 
     @Column(nullable = false, unique = true, length = 500)
-    private String token;
+    private String tokenHash;
 
-    @CreationTimestamp
-    private LocalDateTime createdAt;
 
     @Column(nullable = false)
     private LocalDateTime expiresAt;

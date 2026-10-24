@@ -44,7 +44,7 @@ public class Notification {
     private Long referenceId;
 
     @Column(nullable = false)
-    private boolean read = false;
+    private boolean isRead = false;
 
     @CreationTimestamp
     @Column(nullable = false, updatable = false)

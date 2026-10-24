@@ -4,9 +4,7 @@ import com.example.group_chat.enums.AiPersonality;
 import com.example.group_chat.enums.RoomStatus;
 import com.example.group_chat.user.entity.User;
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import java.time.LocalDateTime;
@@ -22,6 +20,8 @@ import java.time.LocalDateTime;
 @Getter
 @Setter
 @NoArgsConstructor
+@Builder
+@AllArgsConstructor
 public class Room {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -37,6 +37,7 @@ public class Room {
     @JoinColumn(name = "owner_id", nullable = false)
     private User owner;
 
+    @Column(name = "max_members", nullable = false)
     private Integer maxMembers;
 
     @Column(nullable = false)
