@@ -1,13 +1,14 @@
-package com.example.group_chat.chat.message;
+package com.example.group_chat.chat.entity;
 
-
-import com.example.group_chat.enums.SenderType;
 import com.example.group_chat.room.entity.Room;
 import com.example.group_chat.user.entity.User;
+
 import jakarta.persistence.*;
+
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
@@ -16,15 +17,21 @@ import java.time.LocalDateTime;
 @Table(
         name = "messages",
         indexes = {
-                @Index(name = "idx_message_room", columnList = "room_id"),
-                @Index(name = "idx_message_sender", columnList = "sender_id"),
-                @Index(name = "idx_message_created", columnList = "created_at")
+                @Index(
+                        name = "idx_message_room_created",
+                        columnList = "room_id, created_at"
+                ),
+                @Index(
+                        name = "idx_message_sender",
+                        columnList = "sender_id"
+                )
         }
 )
 @Getter
 @Setter
 @NoArgsConstructor
 public class Message {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -33,14 +40,9 @@ public class Message {
     @JoinColumn(name = "room_id", nullable = false)
     private Room room;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "sender_id")
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "sender_id", nullable = false)
     private User sender;
-
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private SenderType senderType;
-
 
     @Column(nullable = false, length = 5000)
     private String content;
@@ -48,6 +50,4 @@ public class Message {
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
-
-    private LocalDateTime editedAt;
 }

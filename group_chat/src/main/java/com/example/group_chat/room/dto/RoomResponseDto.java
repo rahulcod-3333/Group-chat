@@ -40,4 +40,3 @@ public class RoomResponseDto {
 
     private LocalDateTime createdAt;
 }
-}
