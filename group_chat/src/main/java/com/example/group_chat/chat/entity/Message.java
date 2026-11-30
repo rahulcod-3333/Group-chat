@@ -4,7 +4,6 @@ import com.example.group_chat.room.entity.Room;
 import com.example.group_chat.user.entity.User;
 
 import jakarta.persistence.*;
-
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -12,10 +11,21 @@ import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Entity
 @Table(
         name = "messages",
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        name = "uk_message_room_sender_client",
+                        columnNames = {
+                                "room_id",
+                                "sender_id",
+                                "client_message_id"
+                        }
+                )
+        },
         indexes = {
                 @Index(
                         name = "idx_message_room_created",
@@ -44,7 +54,10 @@ public class Message {
     @JoinColumn(name = "sender_id", nullable = false)
     private User sender;
 
-    @Column(nullable = false, length = 5000)
+    @Column(name = "client_message_id", updatable = false)
+    private UUID clientMessageId;
+
+    @Column(nullable = false)
     private String content;
 
     @CreationTimestamp

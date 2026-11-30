@@ -52,4 +52,9 @@ public class RoomMembers {
     private LocalDateTime joinedAt;
 
     private LocalDateTime leftAt;
+
+    @Column(name = "last_read_message_id")
+    private Long lastReadMessageId;
+
+    private LocalDateTime lastReadAt;
 }

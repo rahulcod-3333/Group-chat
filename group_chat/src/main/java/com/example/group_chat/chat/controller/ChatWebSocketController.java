@@ -1,6 +1,8 @@
 package com.example.group_chat.chat.controller;
 
-import com.example.group_chat.chat.dto.MessageDto;
+import com.example.group_chat.chat.dto.MarkReadRequest;
+import com.example.group_chat.chat.dto.MessageSendResult;
+import com.example.group_chat.chat.dto.ReadReceiptDto;
 import com.example.group_chat.chat.dto.SendMessage;
 import com.example.group_chat.chat.service.MessageService;
 import com.example.group_chat.user.entity.User;
@@ -26,25 +28,66 @@ import java.security.Principal;
 public class ChatWebSocketController {
 
     private final MessageService messageService;
-
     private final SimpMessagingTemplate messagingTemplate;
 
+    // SEND MESSAGE
     @MessageMapping("/rooms/{roomId}/messages")
-    public void sendMessage(@DestinationVariable Long roomId, @Valid @Payload SendMessage request,
+    public void sendMessage(
+            @DestinationVariable Long roomId,
+            @Valid @Payload SendMessage request,
             Principal principal) {
 
-        // Get authenticated user from the STOMP connection.
-        if (!(principal instanceof Authentication authentication) || !(authentication.getPrincipal() instanceof User user)) {
-            throw new AccessDeniedException("User is not authenticated");
+        User sender = getAuthenticatedUser(principal);
+
+        MessageSendResult result = messageService.sendMessage(
+                roomId,
+                sender.getId(),
+                request.getClientMessageId(),
+                request.getContent()
+        );
+
+        // Broadcast only when a new message was persisted.
+        if (result.isNewlyCreated()) {
+
+            messagingTemplate.convertAndSend(
+                    "/topic/rooms/" + roomId + "/messages",
+                    result.getMessage()
+            );
         }
-        // Save the message in PostgreSQL.
-        MessageDto savedMessage = messageService.sendMessage(
+    }
+
+    // MARK MESSAGES AS READ
+    @MessageMapping("/rooms/{roomId}/read")
+    public void markMessagesRead(
+            @DestinationVariable Long roomId,
+            @Valid @Payload MarkReadRequest request,
+            Principal principal) {
+
+        User user = getAuthenticatedUser(principal);
+
+        ReadReceiptDto receipt =
+                messageService.markMessagesRead(
                         roomId,
                         user.getId(),
-                        request.getContent()
+                        request.getLastReadMessageId()
                 );
 
-        // Broadcast only after the service has successfully saved it.
-        messagingTemplate.convertAndSend("/topic/rooms/" + roomId + "/messages", savedMessage);
+        messagingTemplate.convertAndSend(
+                "/topic/rooms/" + roomId + "/read-receipts",
+                receipt
+        );
+    }
+
+    private User getAuthenticatedUser(Principal principal) {
+
+        if (!(principal instanceof Authentication authentication)
+                || !(authentication.getPrincipal() instanceof User user)) {
+
+            throw new AccessDeniedException(
+                    "User is not authenticated"
+            );
+        }
+
+        return user;
     }
 }

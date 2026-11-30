@@ -15,22 +15,29 @@ import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Component;
 
 import java.security.Principal;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+@Component
 @RequiredArgsConstructor
 public class RoomStompChannelInterceptor implements ChannelInterceptor {
     private final JwtService jwtService;
     private final UserRepository userRepository;
     private final RoomMemberRepo roomMemberRepo;
 
-    private static final Pattern SEND_DESTINATION =
-            Pattern.compile("^/app/rooms/(\\d+)/messages$");
+    private static final List<Pattern> SEND_DESTINATIONS = List.of(
+            Pattern.compile("^/app/rooms/(\\d+)/messages$"),
+            Pattern.compile("^/app/rooms/(\\d+)/read$")
+    );
 
-    private static final Pattern SUBSCRIBE_DESTINATION =
-            Pattern.compile("^/topic/rooms/(\\d+)/messages$");
+    private static final List<Pattern> SUBSCRIBE_DESTINATIONS = List.of(
+            Pattern.compile("^/topic/rooms/(\\d+)/messages$"),
+            Pattern.compile("^/topic/rooms/(\\d+)/read-receipts$")
+    );
 
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
@@ -45,23 +52,27 @@ public class RoomStompChannelInterceptor implements ChannelInterceptor {
 
         switch (command) {
 
-            case CONNECT, STOMP -> authenticateConnection(accessor);
+            case CONNECT, STOMP ->
+                    authenticateConnection(accessor);
 
-            case SEND -> authorizeRoomDestination(
-                    accessor,
-                    SEND_DESTINATION,
-                    "send messages"
-            );
+            case SEND ->
+                    authorizeRoomDestination(
+                            accessor,
+                            SEND_DESTINATIONS,
+                            "send messages or read receipts"
+                    );
 
-            case SUBSCRIBE -> authorizeRoomDestination(
-                    accessor,
-                    SUBSCRIBE_DESTINATION,
-                    "subscribe to messages"
-            );
+            case SUBSCRIBE ->
+                    authorizeRoomDestination(
+                            accessor,
+                            SUBSCRIBE_DESTINATIONS,
+                            "subscribe to room updates"
+                    );
 
             default -> {
-                // Other STOMP commands are handled by the messaging infrastructure.
+                // Leave other commands unchanged.
             }
+
         }
 
         return message;
@@ -122,7 +133,7 @@ public class RoomStompChannelInterceptor implements ChannelInterceptor {
 
     private void authorizeRoomDestination(
             StompHeaderAccessor accessor,
-            Pattern destinationPattern,
+            List<Pattern> allowedPatterns,
             String action) {
 
         String destination = accessor.getDestination();
@@ -133,35 +144,33 @@ public class RoomStompChannelInterceptor implements ChannelInterceptor {
             );
         }
 
-        Matcher matcher =
-                destinationPattern.matcher(destination);
+        Long roomId = null;
 
-        if (!matcher.matches()) {
+        for (Pattern pattern : allowedPatterns) {
+
+            Matcher matcher = pattern.matcher(destination);
+
+            if (matcher.matches()) {
+                roomId = Long.parseLong(matcher.group(1));
+                break;
+            }
+        }
+
+        if (roomId == null) {
             throw new MessageDeliveryException(
                     "Unsupported messaging destination"
             );
         }
 
-        Long roomId;
-
-        try {
-            roomId = Long.parseLong(matcher.group(1));
-
-        } catch (NumberFormatException exception) {
-
-            throw new MessageDeliveryException(
-                    "Invalid room ID"
-            );
-        }
-
         User user = getAuthenticatedUser(accessor.getUser());
 
-        boolean isActiveMember = roomMemberRepo.existsByRoom_IdAndUser_IdAndLeftAtIsNull(
-                                roomId,
-                                user.getId()
-                        );
+        boolean activeMember =
+                roomMemberRepo.existsByRoom_IdAndUser_IdAndLeftAtIsNull(
+                        roomId,
+                        user.getId()
+                );
 
-        if (!isActiveMember) {
+        if (!activeMember) {
             throw new MessageDeliveryException(
                     "You are not authorized to " + action
                             + " in this room"

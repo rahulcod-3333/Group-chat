@@ -1,8 +1,10 @@
 package com.example.group_chat.room.repo;
 
 import com.example.group_chat.room.entity.RoomMembers;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -10,8 +12,11 @@ import java.util.List;
 import java.util.Optional;
 
 public interface RoomMemberRepo extends JpaRepository<RoomMembers , Long> {
-    Optional<RoomMemberRepo> findByRoom_IdAndUser_Id(Long roomId, Long senderId);
-
+    @EntityGraph(attributePaths = {"user"})
+    Optional<RoomMembers> findByRoom_IdAndUser_Id(
+            Long roomId,
+            Long userId
+    );
     boolean existsByRoom_IdAndUser_IdAndLeftAtIsNull(Long roomId, Long recipientId);
 
     long countByRoom_IdAndLeftAtIsNull(Long roomId);
@@ -42,4 +47,25 @@ public interface RoomMemberRepo extends JpaRepository<RoomMembers , Long> {
     List<RoomMemberCount> countActiveMembersByRoomIds(
             @Param("roomIds") List<Long> roomIds
     );
+    @EntityGraph(attributePaths = {"user"})
+    List<RoomMembers> findByRoom_IdAndLastReadMessageIdGreaterThanEqualAndLeftAtIsNull(
+            Long roomId,
+            Long messageId
+    );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+    SELECT rm
+    FROM RoomMembers rm
+    JOIN FETCH rm.user
+    WHERE rm.room.id = :roomId
+      AND rm.user.id = :userId
+      AND rm.leftAt IS NULL
+    """)
+    Optional<RoomMembers> findActiveMembershipForUpdate(
+            @Param("roomId") Long roomId,
+            @Param("userId") Long userId
+    );
+
+
 }

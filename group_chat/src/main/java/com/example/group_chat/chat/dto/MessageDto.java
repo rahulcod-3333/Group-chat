@@ -6,6 +6,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Getter
 @Setter
@@ -17,6 +18,8 @@ public class MessageDto {
     private Long roomId;
 
     private Long senderId;
+
+    private UUID clientMessageId;
 
     private String senderName;
 
